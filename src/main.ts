@@ -199,7 +199,6 @@ function render() {
     };
   app.innerHTML = `<div class="shell"><header><div class="topline"><span class="brand">${icon("archive")} LA BAULERA</span><span class="people">Vos + ${actor === "Luz" ? "Marcos" : "Luz"}</span></div><h1>${headers[tab][0]}</h1><p class="subtitle">${headers[tab][1]}</p></header><div id="status" class="sync-status"></div><main>${updateAvailable ? '<div class="banner">Hay una nueva versión. <button data-cmd="update">Actualizar</button></div>' : ""}${local.conflict ? conflictHTML() : ""}${tab === "ajustes" ? settingsHTML() : `<div class="tools"><label class="search">${icon("search")}<input id="search" aria-label="Buscar productos" placeholder="Buscar ${tab === "compras" ? "en la lista" : "productos"}…" value="${esc(search)}"></label><button class="primary" data-cmd="add">${icon("plus")} Agregar</button></div>${tab !== "compras" ? `<div class="filters"><button data-filter="all" aria-pressed="${filter === "all"}">Todos</button><button data-filter="soon" aria-pressed="${filter === "soon"}">Vencen pronto</button>${tab === "baulera" ? `<button data-filter="empty" aria-pressed="${filter === "empty"}">Sin stock</button>` : ""}</div>` : ""}<div id="list">${listHTML()}</div>`}</main><div id="notice" class="notice" role="status" hidden></div><nav aria-label="Secciones">${[
     ["baulera", "archive", "Baulera"],
-    ["casa", "house", "Casa"],
     ["compras", "shopping-basket", "Compras"],
     ["ajustes", "settings", "Ajustes"],
   ]
@@ -225,7 +224,7 @@ function listHTML() {
         .filter((x) => key(x.group).includes(key(search)) || s.lots.some(l => key(l.group) === key(x.group) && key(l.category).includes(key(search))))
         .map(
           (x) =>
-            `<article class="product"><div class="row"><h2>${esc(x.group)}</h2><span class="pill">${x.bought ? "Comprado" : x.source === "auto" ? "Reposición" : "Manual"}</span></div><p class="meta">${total(s, x.group, "b") === 0 ? "Sin stock en baulera" : total(s, x.group, "b") + " en baulera"} · ${total(s, x.group, "h")} en casa</p><div class="actions"><button data-cmd="${x.bought ? "receive" : "bought"}" data-group="${esc(x.group)}" class="${x.bought ? "primary" : ""}">${icon(x.bought ? "archive" : "check")}${x.bought ? "Guardar compra" : "Marcar comprado"}</button><button data-cmd="remove-shop" data-group="${esc(x.group)}" class="quiet">Quitar</button>${x.bought ? `<button data-cmd="bought" data-group="${esc(x.group)}" class="quiet">Desmarcar</button>` : ""}</div></article>`,
+            `<article class="shopping-row"><button data-cmd="bought" data-group="${esc(x.group)}" aria-pressed="${x.bought}" aria-label="${x.bought ? "Desmarcar" : "Marcar comprado"}: ${esc(x.group)}">${x.bought ? icon("check") : "○"}</button><strong>${esc(x.group)}</strong>${x.bought ? `<button class="quiet" data-cmd="receive" data-group="${esc(x.group)}">Guardar en baulera</button>` : ""}<button class="quiet" data-cmd="remove-shop" data-group="${esc(x.group)}" aria-label="Quitar ${esc(x.group)}">×</button></article>`,
         )
         .join("") ||
       emptyHTML(
@@ -339,7 +338,17 @@ function editLot(l: Lot) {
     input.value = input.type === "month" ? previous.slice(0, 7) : previous.length === 10 ? previous : "";
   });
 }
-function receive(group = "") {
+function receive(group = "", fresh = false) {
+  const variants = [...new Map(view(local!).lots.filter(l => key(l.group) === key(group)).map(l => [key(l.brand) + "|" + key(l.size), l])).values()];
+  if (!fresh && variants.length) {
+    openForm("Reponer " + esc(group), '<label class="field">Marca y presentación<select name="variant">' + variants.map(l => '<option value="' + esc(l.id) + '">' + esc(l.brand + " · " + l.size) + '</option>').join('') + '</select></label>' + field("Cantidad", "qty", "1", 'type="number" min="1" max="9999" step="1" required') + field("Vencimiento · opcional", "expiry", "", 'type="date"') + '<label class="field"><input type="checkbox" name="more"> También compré otra variante</label><button type="button" id="new-variant">Agregar una variante nueva</button>', async f => {
+      const previous = variants.find(l => l.id === f.get("variant"))!;
+      await act({type:"receive",lot:{...previous,id:crypto.randomUUID(),b:Number(f.get("qty")),h:0,expiry:String(f.get("expiry"))}}, "Reposición: " + f.get("qty") + " × " + previous.group + " · " + previous.brand);
+      if (f.has("more")) receive(group);
+    });
+    modal.querySelector("#new-variant")!.addEventListener("click", () => receive(group, true));
+    return;
+  }
   const s = view(local!);
   openForm(
     "Guardar en la baulera",
