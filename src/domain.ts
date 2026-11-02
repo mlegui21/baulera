@@ -16,6 +16,7 @@ export type Shopping = {
 };
 export type Entry = { id: string; at: string; actor: string; label: string };
 export type Inventory = {
+  expiryDays?: number;
   version: 1;
   lots: Lot[];
   shopping: Shopping[];
@@ -23,6 +24,7 @@ export type Inventory = {
   history: Entry[];
 };
 export type Action =
+  | { type: "expiry-window"; days: number }
   | { type: "replace"; document: Inventory }
   | { type: "receive"; lot: Lot }
   | { type: "edit"; id: string; lot: Lot }
@@ -78,7 +80,10 @@ export function reduce(before: Inventory, op: Operation): Inventory {
   const s = structuredClone(before),
     a = op.action;
   if (s.history.some((e) => e.id === op.id)) return s;
-  if (a.type === "receive") {
+  if (a.type === "expiry-window") {
+    if (!Number.isInteger(a.days) || a.days < 1 || a.days > 365) throw Error("Elegí entre 1 y 365 días.");
+    s.expiryDays = a.days;
+  } else if (a.type === "receive") {
     const l = structuredClone(a.lot);
     text(l.id);
     l.group = text(l.group);

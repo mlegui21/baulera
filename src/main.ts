@@ -199,6 +199,7 @@ function render() {
     };
   app.innerHTML = `<div class="shell"><header><div class="topline"><span class="brand">${icon("archive")} LA BAULERA</span><span class="people">Vos + ${actor === "Luz" ? "Marcos" : "Luz"}</span></div><h1>${headers[tab][0]}</h1><p class="subtitle">${headers[tab][1]}</p></header><div id="status" class="sync-status"></div><main>${updateAvailable ? '<div class="banner">Hay una nueva versión. <button data-cmd="update">Actualizar</button></div>' : ""}${local.conflict ? conflictHTML() : ""}${tab === "ajustes" ? settingsHTML() : `<div class="tools"><label class="search">${icon("search")}<input id="search" aria-label="Buscar productos" placeholder="Buscar ${tab === "compras" ? "en la lista" : "productos"}…" value="${esc(search)}"></label><button class="primary" data-cmd="add">${icon("plus")} Agregar</button></div>${tab !== "compras" ? `<div class="filters"><button data-filter="all" aria-pressed="${filter === "all"}">Todos</button><button data-filter="soon" aria-pressed="${filter === "soon"}">Vencen pronto</button>${tab === "baulera" ? `<button data-filter="empty" aria-pressed="${filter === "empty"}">Sin stock</button>` : ""}</div>` : ""}<div id="list">${listHTML()}</div>`}</main><div id="notice" class="notice" role="status" hidden></div><nav aria-label="Secciones">${[
     ["baulera", "archive", "Baulera"],
+    ["casa", "house", "Casa"],
     ["compras", "shopping-basket", "Compras"],
     ["ajustes", "settings", "Ajustes"],
   ]
@@ -234,7 +235,7 @@ function listHTML() {
     );
   const p = tab === "baulera" ? "b" : "h",
     now = Date.now(),
-    soon = now + 30 * 86400000;
+    soon = now + (s.expiryDays ?? 30) * 86400000;
   const groups = [...new Set(s.lots.map((l) => l.group))]
     .filter((g) => {
       const rows = s.lots.filter((l) => l.group === g);
@@ -252,9 +253,9 @@ function listHTML() {
     groups
       .map((g) => {
         const rows = s.lots
-          .filter((l) => l.group === g && (filter === "empty" || l[p] > 0))
+          .filter((l) => l.group === g && (filter === "empty" || l[p] > 0) && (filter !== "soon" || expiryEnd(l.expiry) <= soon))
           .sort((a, b) => expiryEnd(a.expiry) - expiryEnd(b.expiry));
-        return `<article class="product"><div class="row"><h2>${esc(g)}</h2><span class="category">${esc([...new Set(rows.map(l => l.category || "Sin categoría"))].join(" · "))}</span></div>${rows.map((l, i) => `<div class="lot"><div class="row"><span>${esc(l.brand)} <span class="muted">· ${esc(l.size)}</span></span><strong>× ${l[p]}</strong></div><p class="meta">${tab === "baulera" ? esc(l.shelf) + " · " : ""}${l.expiry ? "Vence " + expiryLabel(l.expiry) : "Sin vencimiento informado"}</p>${l.expiry ? `<span class="date ${expiryEnd(l.expiry) < now ? "expired" : ""}">${expiryEnd(l.expiry) < now ? "Vencimiento pasado" : expiryEnd(l.expiry) <= soon ? "Vence dentro de 30 días" : i === 0 ? "Usar primero" : ""}</span>` : ""}<div class="actions">${l[p] > 0 ? `<button data-cmd="${p === "b" ? "transfer" : "consume"}" data-id="${l.id}">${icon(p === "b" ? "arrow-right" : "check")}${p === "b" ? "Llevar a casa" : "Se terminó"}</button>` : ""}<button class="quiet" data-cmd="detail" data-id="${l.id}">Detalles ${icon("chevron-right")}</button></div></div>`).join("")}</article>`;
+        return `<article class="product"><div class="row"><h2>${esc(g)}</h2><span class="category">${esc([...new Set(rows.map(l => l.category || "Sin categoría"))].join(" · "))}</span></div>${rows.map((l, i) => `<div class="lot"><div class="row"><span>${esc(l.brand)} <span class="muted">· ${esc(l.size)}</span></span><strong>× ${l[p]}</strong></div><p class="meta">${tab === "baulera" ? esc(l.shelf) + " · " : ""}${l.expiry ? "Vence " + expiryLabel(l.expiry) : "Sin vencimiento informado"}</p>${l.expiry ? `<span class="date ${expiryEnd(l.expiry) < now ? "expired" : ""}">${expiryEnd(l.expiry) < now ? "Vencimiento pasado" : expiryEnd(l.expiry) <= soon ? "Vence dentro de " + (s.expiryDays ?? 30) + " días" : i === 0 ? "Usar primero" : ""}</span>` : ""}<div class="actions">${l[p] > 0 ? `<button data-cmd="${p === "b" ? "transfer" : "consume"}" data-id="${l.id}">${icon(p === "b" ? "arrow-right" : "check")}${p === "b" ? "Llevar a casa" : "Se terminó"}</button>` : ""}<button class="quiet" data-cmd="detail" data-id="${l.id}">Detalles ${icon("chevron-right")}</button></div></div>`).join("")}</article>`;
       })
       .join("") ||
     emptyHTML(
@@ -275,7 +276,7 @@ function conflictHTML() {
 }
 function settingsHTML() {
   const s = view(local!);
-  return `<section class="product"><h2>Estantes</h2><div class="chips">${s.shelves.map((x) => `<span class="pill">${esc(x)}</span>`).join("")}</div><button data-cmd="shelf">${icon("plus")} Agregar estante</button></section><section class="product"><h2>Este teléfono</h2><p class="meta">Sesión: ${esc(actor)}</p><p class="meta">${navigator.storage ? "Los cambios se guardan en el dispositivo antes de sincronizarse." : ""}</p><div class="actions"><button data-cmd="backup">Exportar respaldo</button><button data-cmd="reauth">Renovar acceso</button><button data-cmd="logout">Cerrar sesión</button></div></section><section class="product"><h2>Últimos movimientos</h2>${
+  return `<section class="product"><h2>Vencen pronto</h2><p class="meta">Próximos ${s.expiryDays ?? 30} días. Incluye vencimientos pasados. Se comparte entre ambos celulares.</p><button data-cmd="expiry-window">Cambiar plazo</button></section><section class="product"><h2>Estantes</h2><div class="chips">${s.shelves.map((x) => `<span class="pill">${esc(x)}</span>`).join("")}</div><button data-cmd="shelf">${icon("plus")} Agregar estante</button></section><section class="product"><h2>Este teléfono</h2><p class="meta">Sesión: ${esc(actor)}</p><p class="meta">${navigator.storage ? "Los cambios se guardan en el dispositivo antes de sincronizarse." : ""}</p><div class="actions"><button data-cmd="backup">Exportar respaldo</button><button data-cmd="reauth">Renovar acceso</button><button data-cmd="logout">Cerrar sesión</button></div></section><section class="product"><h2>Últimos movimientos</h2>${
     s.history
       .slice(0, 30)
       .map(
@@ -460,6 +461,7 @@ app.addEventListener("click", async (e) => {
       id = b.dataset.id || "",
       group = b.dataset.group || "";
     if (cmd === "sync") await synchronize();
+    if (cmd === "expiry-window") openForm("Vencen pronto", field("Días de anticipación", "days", String(view(local!).expiryDays ?? 30), 'type="number" min="1" max="365" step="1" required'), f => act({type:"expiry-window",days:Number(f.get("days"))}, "Vencen pronto: " + f.get("days") + " días"));
     if (cmd === "add") {
       if (tab === "compras")
         openForm(
@@ -486,7 +488,7 @@ app.addEventListener("click", async (e) => {
           ),
       );
     }
-    if (cmd === "detail") details(lotById(id));
+    if (cmd === "detail") editLot(lotById(id));
     if (cmd === "bought")
       await act(
         { type: "bought", group },

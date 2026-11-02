@@ -60,6 +60,7 @@ export function rebase(local: Local, snapshot: Snapshot): Local | null {
     for (const op of local.queue) {
       const a = op.action;
       if (a.type === "replace") return null;
+      if (a.type === "expiry-window" && (before.expiryDays ?? 30) !== (after.expiryDays ?? 30)) return null;
       if ("id" in a && !equal(before.lots.find(l => l.id === a.id), after.lots.find(l => l.id === a.id))) return null;
       if (a.type === "receive" && after.lots.some(l => l.id === a.lot.id)) return null;
       if ("group" in a && !equal(before.shopping.find(x => key(x.group) === key(a.group)), after.shopping.find(x => key(x.group) === key(a.group)))) return null;

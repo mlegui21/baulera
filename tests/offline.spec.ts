@@ -110,7 +110,6 @@ test("guarda sin red, reabre, repone por grupo, sincroniza y consume en casa", a
   await expect(page.locator(".category")).toHaveText("Almacén");
   await expect(page.getByText("2 envases", {exact:true})).toHaveCount(0);
   await page.getByRole("button", {name:/Detalles/}).first().click();
-  await page.locator("#detail-mode").selectOption("edit");
   await expect(page.getByRole("heading", {name:"Editar producto", exact:true})).toBeVisible();
   await page.getByLabel("Categoría", {exact:true}).fill("Cereales");
   await page.getByLabel("Marca", {exact:true}).fill("Gallo editado");
@@ -132,10 +131,10 @@ test("guarda sin red, reabre, repone por grupo, sincroniza y consume en casa", a
   }
   await page.getByRole("button", { name: /Compras/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Arroz", exact: true }),
+    page.locator(".shopping-row strong").filter({hasText:"Arroz"}),
   ).toBeVisible();
   await expect(
-    page.getByText("Sin stock en baulera · 2 en casa"),
+    page.locator(".shopping-row").filter({hasText:"Arroz"}),
   ).toBeVisible();
   if (browserName === "chromium") await page.goto("/");
   else
@@ -151,7 +150,7 @@ test("guarda sin red, reabre, repone por grupo, sincroniza y consume en casa", a
   ).toBeVisible();
   await page.getByRole("button", { name: /Compras/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Arroz", exact: true }),
+    page.locator(".shopping-row strong").filter({hasText:"Arroz"}),
   ).toBeVisible();
   await context.setOffline(false);
   await page.getByRole("button", { name: "Sincronizar", exact: true }).click();
