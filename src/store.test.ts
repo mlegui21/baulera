@@ -8,6 +8,7 @@ import {
   view,
   sync,
   resolve,
+  rebase,
   type Remote,
   type Snapshot,
 } from "./store";
@@ -68,7 +69,7 @@ it("un conflicto no sobrescribe datos y requiere una decisión explícita", asyn
   const owner = crypto.randomUUID();
   await write(enqueue({ ...initial(owner), ready: true }, action()));
   const snapshot = {
-    document: { ...empty(), shelves: ["Estante de Luz"] },
+    document: { ...empty(), shelves: ["Estante de Luz"], shopping: [{group:"Arroz",source:"manual" as const,bought:true}] },
     revision: 3,
   };
   const remote: Remote = {
@@ -135,6 +136,27 @@ it("una descarga no pisa una acción creada durante la petición", async () => {
   };
   const result = await sync(owner, remote);
   expect(result.queue).toHaveLength(1);
-  expect(result.conflict?.revision).toBe(1);
+  expect(result.conflict).toBeNull();
+  expect(result.base.revision).toBe(1);
   expect(view(result).shopping).toHaveLength(1);
+});
+
+it("combina cambios independientes y guarda respaldo al elegir una versión completa", () => {
+ const owner = crypto.randomUUID();
+ const local = enqueue({...initial(owner),ready:true},action());
+ const shared: Snapshot = {revision:2,document:{...empty(),shelves:["Estante de Luz"]}};
+ const merged = rebase(local,shared)!;
+ expect(merged.conflict).toBeNull();
+ expect(view(merged).shelves).toEqual(["Estante de Luz"]);
+ expect(view(merged).shopping[0].group).toBe("Arroz");
+ const conflicted = {...local,conflict:shared};
+ const replaced = resolve(conflicted,"replace-all");
+ expect(view(replaced).shelves).toEqual(["Estante 1"]);
+ expect(replaced.base.revision).toBe(2);
+ expect(replaced.backups?.[0].shared).toEqual(shared);
+ expect(rebase(replaced,{...shared,revision:3})).toBeNull();
+ const discarded=resolve(conflicted,"discard-all");
+ expect(discarded.queue).toEqual([]);
+ expect(view(discarded)).toEqual(shared.document);
+ expect(discarded.backups?.[0].local.shopping).toHaveLength(1);
 });

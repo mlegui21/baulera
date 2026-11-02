@@ -23,6 +23,7 @@ export type Inventory = {
   history: Entry[];
 };
 export type Action =
+  | { type: "replace"; document: Inventory }
   | { type: "receive"; lot: Lot }
   | { type: "edit"; id: string; lot: Lot }
   | { type: "transfer" | "consume"; id: string; qty: number }
@@ -69,6 +70,11 @@ function addShop(s: Inventory, g: string, source: "auto" | "manual") {
     s.shopping.push({ group: g, source, bought: false });
 }
 export function reduce(before: Inventory, op: Operation): Inventory {
+  if (op.action.type === "replace") {
+    const replacement = structuredClone(op.action.document);
+    replacement.history = [{id:op.id, at:op.at, actor:op.actor, label:op.label}, ...replacement.history.filter(e => e.id !== op.id)].slice(0,300);
+    return replacement;
+  }
   const s = structuredClone(before),
     a = op.action;
   if (s.history.some((e) => e.id === op.id)) return s;

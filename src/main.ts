@@ -275,7 +275,7 @@ function conflictHTML() {
 }
 function settingsHTML() {
   const s = view(local!);
-  return `<section class="product"><h2>Estantes</h2><div class="chips">${s.shelves.map((x) => `<span class="pill">${esc(x)}</span>`).join("")}</div><button data-cmd="shelf">${icon("plus")} Agregar estante</button></section><section class="product"><h2>Este teléfono</h2><p class="meta">Sesión: ${esc(actor)}</p><p class="meta">${navigator.storage ? "Los cambios se guardan en el dispositivo antes de sincronizarse." : ""}</p><div class="actions"><button data-cmd="backup">Exportar respaldo</button><button data-cmd="persist">Conservar datos sin conexión</button><button data-cmd="reauth">Renovar acceso</button><button data-cmd="logout">Cerrar sesión</button></div></section><section class="product"><h2>Instalar en el celular</h2><p class="meta">iPhone: abrí esta página en Safari → Compartir → Agregar a inicio. Android: menú del navegador → Instalar aplicación. Abrila con internet una vez antes de bajar a la baulera.</p></section><section class="product"><h2>Últimos movimientos</h2>${
+  return `<section class="product"><h2>Estantes</h2><div class="chips">${s.shelves.map((x) => `<span class="pill">${esc(x)}</span>`).join("")}</div><button data-cmd="shelf">${icon("plus")} Agregar estante</button></section><section class="product"><h2>Este teléfono</h2><p class="meta">Sesión: ${esc(actor)}</p><p class="meta">${navigator.storage ? "Los cambios se guardan en el dispositivo antes de sincronizarse." : ""}</p><div class="actions"><button data-cmd="backup">Exportar respaldo</button><button data-cmd="reauth">Renovar acceso</button><button data-cmd="logout">Cerrar sesión</button></div></section><section class="product"><h2>Últimos movimientos</h2>${
     s.history
       .slice(0, 30)
       .map(
@@ -421,13 +421,14 @@ function review() {
   const l = "id" in a ? latest.document.lots.find((x) => x.id === a.id) : null;
   openForm(
     "Revisar tu cambio",
-    `<p>${esc(op.label)}</p>${l ? `<p class="meta">Ahora en el inventario compartido: ${l.b} en baulera, ${l.h} en casa. Ubicación: ${esc(l.shelf)}.</p>` : ""}<p class="hint">Aplicar ejecuta tu acción sobre el estado compartido actual. Descartar omite esta acción; las demás se conservan.</p><label class="field">Qué querés hacer<select name="choice"><option value="apply">Aplicar mi acción al estado actual</option><option value="discard">Descartar esta acción</option><option value="discard-all">Descartar TODOS mis cambios pendientes</option></select></label>`,
+    `<p>${esc(op.label)}</p>${l ? `<p class="meta">Ahora en el inventario compartido: ${l.b} en baulera, ${l.h} en casa. Ubicación: ${esc(l.shelf)}.</p>` : ""}<p class="hint">Aplicar ejecuta tu acción sobre el estado compartido actual. Descartar omite esta acción; las demás se conservan.</p><label class="field">Qué querés hacer<select name="choice"><option value="apply">Aplicar mi acción al estado actual</option><option value="discard">Descartar esta acción</option><option value="replace-all">Usar los datos de este celular (reemplazar todo)</option><option value="discard-all">Usar los datos compartidos (descartar mis cambios)</option></select></label>`,
     async (f) => {
+      if (["replace-all", "discard-all"].includes(String(f.get("choice"))) && !confirm(f.get("choice") === "replace-all" ? "Se reemplazará TODO el inventario compartido por los datos de este celular. Se guardará un respaldo local. ¿Continuar?" : "Se descartarán los cambios pendientes de este celular y se usarán los compartidos. Se guardará un respaldo local. ¿Continuar?")) return;
       await lock(async () => {
         local = await read(owner);
         local = resolve(
           local,
-          String(f.get("choice")) as "apply" | "discard" | "discard-all",
+          String(f.get("choice")) as "apply" | "discard" | "discard-all" | "replace-all",
         );
         await write(local);
       });
@@ -705,6 +706,7 @@ setInterval(() => {
   if (document.visibilityState === "visible") void synchronize();
 }, 30000);
 async function start() {
+  void navigator.storage?.persist?.().catch(() => false);
   try {
     if (owner) local = await read(owner);
     render();
