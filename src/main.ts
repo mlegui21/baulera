@@ -223,6 +223,7 @@ function listHTML() {
     return (
       s.shopping
         .filter((x) => key(x.group).includes(key(search)) || s.lots.some(l => key(l.group) === key(x.group) && key(l.category).includes(key(search))))
+        .sort((a, b) => Number(a.bought) - Number(b.bought))
         .map(
           (x) =>
             `<article class="shopping-row"><button data-cmd="bought" data-group="${esc(x.group)}" aria-pressed="${x.bought}" aria-label="${x.bought ? "Desmarcar" : "Marcar comprado"}: ${esc(x.group)}">${x.bought ? icon("check") : "○"}</button><strong>${esc(x.group)}</strong>${x.bought ? `<button class="quiet" data-cmd="receive" data-group="${esc(x.group)}">Guardar en baulera</button>` : ""}<button class="quiet" data-cmd="remove-shop" data-group="${esc(x.group)}" aria-label="Quitar ${esc(x.group)}">×</button></article>`,
